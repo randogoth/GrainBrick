@@ -5,7 +5,8 @@
 
 # muOS launcher for GrainBrick (upstream targets KNULLI ports).
 # Layout inside MUOS/application/GrainBrick:
-#   grainbrick/  upstream app folder, unmodified (user samples/projects/recordings live here too)
+#   grainbrick/  upstream app folder (user samples/projects/recordings/settings live here too)
+#   defaults/    upstream's demo samples, demo projects and default settings, seeded on launch
 #   pylib/       pygame 2.6.1, relinked against the muOS system SDL2 libraries
 
 . /opt/muos/script/var/retro.sh
@@ -17,32 +18,28 @@ SETUP_APP "python3" "keep_cursor"
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP="$APP_DIR/grainbrick"
+DEFAULTS="$APP_DIR/defaults"
 LOG="$APP/gb_launch.log"
 
 cd "$APP" || exit 1
-mkdir -p "$APP/samples" "$APP/projects" "$APP/recordings" || exit 1
+mkdir -p "$APP/samples" "$APP/projects" "$APP/recordings" "$APP/logs" || exit 1
 
-# First run: seed demo content without overwriting user data (same as upstream launcher)
-for WAV in "$APP"/demo-samples/*.wav; do
-	[ -f "$WAV" ] || continue
-	NAME=${WAV##*/}
-	if [ ! -e "$APP/samples/$NAME" ] && [ ! -L "$APP/samples/$NAME" ]; then
-		cp "$WAV" "$APP/samples/$NAME" || exit 1
+# Seed demo content and default settings without overwriting user data
+for SRC in "$DEFAULTS"/samples/* "$DEFAULTS"/projects/* "$DEFAULTS"/*.json; do
+	[ -f "$SRC" ] || continue
+	DST="$APP/${SRC#"$DEFAULTS"/}"
+	if [ ! -e "$DST" ] && [ ! -L "$DST" ]; then
+		cp "$SRC" "$DST" || exit 1
 	fi
 done
-if [ -f "$APP/demo-projects/AMBIENT.json" ] && [ ! -e "$APP/projects/AMBIENT.json" ] && [ ! -L "$APP/projects/AMBIENT.json" ]; then
-	cp "$APP/demo-projects/AMBIENT.json" "$APP/projects/AMBIENT.json" || exit 1
-fi
 
-export GRAINBRICK_ROOT="$APP"
 export GRAINBRICK_DISPLAY_FILTER=smooth
 export PYTHONUNBUFFERED=1
 export PYGAME_HIDE_SUPPORT_PROMPT=1
-# pygame must stay outside the app folder (upstream LGPL check), so it lives in ../pylib
-export PYTHONPATH="$APP_DIR/pylib${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$APP_DIR/pylib:$APP/_vendor:$APP${PYTHONPATH:+:$PYTHONPATH}"
 
-printf '\n=== GrainBrick 1.0.1 (muOS package) %s ===\n' "$(date '+%F %T')" >>"$LOG"
-/usr/bin/python3 -B "$APP/gb_launch.py" >>"$LOG" 2>&1
+printf '\n=== GrainBrick Beta 2.0 (muOS package) %s ===\n' "$(date '+%F %T')" >>"$LOG"
+/usr/bin/python3 "$APP/main.py" >>"$LOG" 2>&1
 RESULT=$?
 printf 'GrainBrick exit: %s\n' "$RESULT" >>"$LOG"
 exit "$RESULT"
